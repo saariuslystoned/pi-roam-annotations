@@ -1,0 +1,495 @@
+/*
+ * Styles for Annotations & Side Chat, built on Elanor's semantic design tokens so light and dark themes stay native.
+ */
+
+/* --- AttachDrop zone & scrim (matching Pi Roam's built-in AttachDrop) --- */
+
+.zone {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	flex: 1;
+	block-size: 100%;
+	min-block-size: 0;
+	min-inline-size: 0;
+}
+
+.scrim {
+	position: absolute;
+	inset: 0;
+	z-index: 1;
+	display: flex;
+	padding: var(--semantic-dimension-space-padding-medium);
+	background: var(--semantic-color-background-backdrop);
+	pointer-events: none;
+	opacity: 0;
+	visibility: hidden;
+	transition:
+		opacity var(--semantic-transition-fade),
+		visibility var(--semantic-transition-fade);
+}
+
+.scrim[data-shown] {
+	opacity: 1;
+	visibility: visible;
+}
+
+.outline {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: var(--semantic-dimension-space-gap-small);
+	border: var(--semantic-dimension-border-width-default) dashed var(--semantic-color-border-information);
+	border-radius: var(--semantic-dimension-radius-large);
+	background: var(--semantic-color-background-fill-secondary-information);
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-primary);
+}
+
+.outline svg {
+	inline-size: var(--semantic-dimension-size-x-large);
+	block-size: var(--semantic-dimension-size-x-large);
+	color: var(--semantic-color-border-information);
+}
+
+/* --- TranscriptDock (matching Pi Roam's built-in Dock layout) --- */
+
+.dock {
+	--dock-room: var(--semantic-dimension-space-padding-x-large);
+
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-small);
+	padding-block-end: max(
+		calc(var(--dock-room) - var(--semantic-dimension-space-padding-small)),
+		var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))
+	);
+}
+
+@container (inline-size <= 42rem) {
+	@media (pointer: coarse) {
+		.dock {
+			--dock-room: var(--semantic-dimension-space-padding-xx-large);
+		}
+	}
+}
+
+@media (pointer: coarse) and (not (any-pointer: fine)) {
+	.dock:has([data-composer][data-keyboard-up] [data-composer-field]:focus-within) {
+		padding-block-end: 0;
+	}
+}
+
+/* --- CSS Custom Highlight for queued inline annotations --- */
+
+::highlight(saarius-annotations) {
+	background-color: color-mix(in srgb, var(--semantic-color-border-information, #3b82f6) 28%, transparent);
+	color: inherit;
+}
+
+/* --- Floating numbered badges anchored to live highlights --- */
+
+.badgeLayer {
+	position: fixed;
+	inset: 0;
+	z-index: 20;
+	pointer-events: none;
+}
+
+.highlightBadge {
+	position: fixed;
+	pointer-events: auto;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-inline-size: 20px;
+	block-size: 20px;
+	padding-inline: 5px;
+	border: none;
+	border-radius: 999px;
+	background: var(--semantic-color-border-information, #2563eb);
+	color: #ffffff;
+	font: var(--semantic-typography-ui-secondary, 600 11px / 1 system-ui, sans-serif);
+	font-weight: 600;
+	cursor: pointer;
+	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+	transform: translate(-50%, -25%);
+	transition: transform 120ms ease;
+}
+
+.highlightBadge:hover {
+	transform: translate(-50%, -25%) scale(1.1);
+}
+
+/* --- Floating Selection Pill & Inline Composer Popover --- */
+
+.popover {
+	position: fixed;
+	z-index: 60;
+	border: 1px solid var(--semantic-color-border-primary, rgba(255, 255, 255, 0.14));
+	background: var(--semantic-color-background-surface-raised, var(--semantic-color-background-surface, #1f1f23));
+	color: var(--semantic-color-text-primary, #f4f4f5);
+	box-shadow:
+		0 10px 30px rgba(0, 0, 0, 0.28),
+		0 2px 8px rgba(0, 0, 0, 0.16);
+	animation: popIn 120ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes popIn {
+	from {
+		opacity: 0;
+		transform: translateY(4px) scale(0.98);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0) scale(1);
+	}
+}
+
+.pill {
+	display: inline-flex;
+	align-items: center;
+	padding: 3px;
+	border-radius: 12px;
+	gap: 2px;
+}
+
+.pillButton {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 6px 11px;
+	border: none;
+	border-radius: 9px;
+	background: transparent;
+	color: var(--semantic-color-text-primary, inherit);
+	font: var(--semantic-typography-ui-primary, 500 13px / 1.2 system-ui, sans-serif);
+	white-space: nowrap;
+	cursor: pointer;
+	transition: background-color 100ms ease;
+}
+
+.pillButton:hover,
+.pillButton:focus-visible {
+	background: var(--semantic-color-background-fill-secondary-neutral, rgba(255, 255, 255, 0.1));
+	outline: none;
+}
+
+.pillButton svg {
+	inline-size: 15px;
+	block-size: 15px;
+	opacity: 0.85;
+}
+
+.pillDivider {
+	inline-size: 1px;
+	block-size: 18px;
+	background: var(--semantic-color-border-secondary, rgba(255, 255, 255, 0.14));
+	margin-inline: 2px;
+}
+
+.inlineCard {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	inline-size: min(380px, calc(100vw - 24px));
+	padding: 12px;
+	border-radius: 16px;
+}
+
+.quotePreview {
+	display: -webkit-box;
+	-webkit-line-clamp: 2;
+	-webkit-box-orient: vertical;
+	overflow: hidden;
+	padding-inline-start: 10px;
+	border-inline-start: 2px solid var(--semantic-color-border-information, rgba(148, 163, 184, 0.55));
+	color: var(--semantic-color-text-secondary, #a1a1aa);
+	font: var(--semantic-typography-ui-secondary, 400 12.5px / 1.4 system-ui, sans-serif);
+}
+
+.inlineInput {
+	inline-size: 100%;
+	min-block-size: 48px;
+	max-block-size: 140px;
+	padding: 2px 0;
+	border: none;
+	background: transparent;
+	color: var(--semantic-color-text-primary, inherit);
+	font: var(--semantic-typography-ui-primary, 400 14px / 1.45 system-ui, sans-serif);
+	resize: none;
+	outline: none;
+}
+
+.inlineInput::placeholder {
+	color: var(--semantic-color-text-tertiary, #71717a);
+}
+
+.inlineFooter {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+}
+
+.inlineHint {
+	color: var(--semantic-color-text-tertiary, #71717a);
+	font: var(--semantic-typography-ui-secondary, 400 11.5px / 1.2 system-ui, sans-serif);
+}
+
+.inlineActions {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.ghostButton {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	padding: 5px 10px;
+	border: none;
+	border-radius: 8px;
+	background: transparent;
+	color: var(--semantic-color-text-secondary, #a1a1aa);
+	font: var(--semantic-typography-ui-secondary, 500 12.5px / 1.2 system-ui, sans-serif);
+	cursor: pointer;
+}
+
+.ghostButton:hover {
+	background: var(--semantic-color-background-fill-secondary-neutral, rgba(255, 255, 255, 0.08));
+	color: var(--semantic-color-text-primary, inherit);
+}
+
+.submitCircle {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	inline-size: 30px;
+	block-size: 30px;
+	border: none;
+	border-radius: 999px;
+	background: var(--semantic-color-text-primary, #f4f4f5);
+	color: var(--semantic-color-background-surface, #18181b);
+	cursor: pointer;
+	transition:
+		opacity 100ms ease,
+		transform 100ms ease;
+}
+
+.submitCircle:hover:not(:disabled) {
+	opacity: 0.9;
+	transform: scale(1.04);
+}
+
+.submitCircle:disabled {
+	opacity: 0.45;
+	cursor: default;
+}
+
+.submitCircle svg {
+	inline-size: 16px;
+	block-size: 16px;
+}
+
+.inlineError {
+	color: var(--semantic-color-text-negative, #f87171);
+	font: var(--semantic-typography-ui-secondary, 400 12px / 1.35 system-ui, sans-serif);
+}
+
+/* --- Queued Annotation Chip Tray above Composer --- */
+
+.tray {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	margin-inline: calc(-1 * var(--transcript-composer-hang-inset, 0px));
+	padding: 8px 10px;
+	border: 1px solid var(--semantic-color-border-secondary, rgba(255, 255, 255, 0.12));
+	border-radius: var(--semantic-dimension-radius-large, 14px);
+	background: var(--semantic-color-background-surface-raised, var(--semantic-color-background-surface, #1f1f23));
+}
+
+.trayTop {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: stretch;
+	gap: 6px;
+}
+
+.chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	max-inline-size: min(320px, 100%);
+	padding: 6px 8px 6px 8px;
+	border: 1px solid var(--semantic-color-border-secondary, rgba(255, 255, 255, 0.12));
+	border-radius: 10px;
+	background: var(--semantic-color-background-fill-secondary-neutral, rgba(255, 255, 255, 0.05));
+	color: var(--semantic-color-text-primary, inherit);
+	text-align: start;
+}
+
+.chipBody {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	min-inline-size: 0;
+	border: none;
+	padding: 0;
+	background: transparent;
+	color: inherit;
+	text-align: start;
+	cursor: pointer;
+}
+
+.chipTitleRow {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	min-inline-size: 0;
+}
+
+.chipNumber {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+	min-inline-size: 18px;
+	block-size: 18px;
+	padding-inline: 4px;
+	border-radius: 999px;
+	background: var(--semantic-color-border-information, #2563eb);
+	color: #ffffff;
+	font: var(--semantic-typography-ui-secondary, 600 11px / 1 system-ui, sans-serif);
+	font-weight: 600;
+}
+
+.chipPrimary {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font: var(--semantic-typography-ui-secondary, 500 12.5px / 1.3 system-ui, sans-serif);
+	font-weight: 500;
+	color: var(--semantic-color-text-primary, inherit);
+}
+
+.chipReplyTag {
+	flex-shrink: 0;
+	padding: 1px 6px;
+	border-radius: 999px;
+	background: var(--semantic-color-background-fill-secondary-information, rgba(59, 130, 246, 0.16));
+	color: var(--semantic-color-text-information, #60a5fa);
+	font: var(--semantic-typography-ui-secondary, 500 10.5px / 1.3 system-ui, sans-serif);
+}
+
+.chipQuote {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	color: var(--semantic-color-text-secondary, #a1a1aa);
+	font: var(--semantic-typography-ui-secondary, 400 11.5px / 1.3 system-ui, sans-serif);
+}
+
+.chipRemove {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+	inline-size: 22px;
+	block-size: 22px;
+	border: none;
+	border-radius: 6px;
+	background: transparent;
+	color: var(--semantic-color-text-tertiary, #71717a);
+	cursor: pointer;
+}
+
+.chipRemove:hover {
+	background: var(--semantic-color-background-fill-secondary-neutral, rgba(255, 255, 255, 0.1));
+	color: var(--semantic-color-text-primary, inherit);
+}
+
+.chipRemove svg {
+	inline-size: 14px;
+	block-size: 14px;
+}
+
+.trayActions {
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 6px;
+}
+
+.editRow {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	padding-top: 6px;
+	border-top: 1px solid var(--semantic-color-border-secondary, rgba(255, 255, 255, 0.1));
+}
+
+.editInput {
+	inline-size: 100%;
+	min-block-size: 40px;
+	padding: 6px 8px;
+	border: 1px solid var(--semantic-color-border-primary, rgba(255, 255, 255, 0.16));
+	border-radius: 8px;
+	background: var(--semantic-color-background-surface, transparent);
+	color: var(--semantic-color-text-primary, inherit);
+	font: var(--semantic-typography-ui-primary, 400 13px / 1.4 system-ui, sans-serif);
+	resize: vertical;
+	outline: none;
+}
+
+.editInput:focus {
+	border-color: var(--semantic-color-border-information, #3b82f6);
+}
+
+/* --- Side Chat Pane --- */
+
+.sidePane {
+	display: flex;
+	flex-direction: column;
+	flex: 1;
+	block-size: 100%;
+	min-block-size: 0;
+	min-inline-size: 0;
+}
+
+.sideBanner {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 10px;
+	padding: 10px 14px;
+	border-bottom: 1px solid var(--semantic-color-border-secondary, rgba(255, 255, 255, 0.1));
+	background: var(--semantic-color-background-surface-raised, rgba(255, 255, 255, 0.03));
+}
+
+.sideBannerBody {
+	display: flex;
+	flex-direction: column;
+	gap: 3px;
+	min-inline-size: 0;
+}
+
+.sideBannerLabel {
+	color: var(--semantic-color-text-tertiary, #71717a);
+	font: var(--semantic-typography-ui-secondary, 600 11px / 1.2 system-ui, sans-serif);
+	text-transform: uppercase;
+	letter-spacing: 0.03em;
+}
+
+.sideBannerQuote {
+	display: -webkit-box;
+	-webkit-line-clamp: 2;
+	-webkit-box-orient: vertical;
+	overflow: hidden;
+	color: var(--semantic-color-text-secondary, #a1a1aa);
+	font: var(--semantic-typography-ui-secondary, 400 12.5px / 1.4 system-ui, sans-serif);
+}

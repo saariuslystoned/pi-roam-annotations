@@ -1,0 +1,9 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "saarius.annotations",
+	"version": "0.1.0",
+	"title": "Annotations & Side Chat",
+	"description": "Highlight any text in a Pi Roam conversation to queue inline annotations (Add to chat) or fork an instant context-preserving Ask in side chat pane.",
+	"icon": "chat_bubble",
+	"requires": ["pi.transcript", "pi.sessions"]
+}
