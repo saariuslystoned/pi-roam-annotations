@@ -14,13 +14,14 @@ export type ConversationBridge = {
 	readonly session: SessionId | undefined;
 	readonly conversation: ConversationKey | undefined;
 	readonly actions: ComposerActions<never> | null;
+	readonly composerEmpty: boolean;
 };
 
 /** Context shared between `AnnotatedAttachDrop`, `AnnotatedTranscriptDock`, and `ComposerBridge`. */
 export type AnnotationHostContext = {
 	readonly store: AnnotationsStore;
 	readonly composer: RefObject<ComposerHandle | null>;
-	readonly registerComposer: (where: MentionWhere, actions: ComposerActions<never>) => () => void;
+	readonly registerComposer: (where: MentionWhere, actions: ComposerActions<never>, empty: boolean) => () => void;
 	readonly flushToComposerAndSubmit: (options?: { readonly submitIfEmpty?: boolean }) => boolean;
 	readonly bridge: ConversationBridge;
 	readonly editingId: string | undefined;

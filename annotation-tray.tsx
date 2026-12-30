@@ -1,7 +1,7 @@
 // Queued inline annotations chip tray rendered above the composer inside `AnnotatedTranscriptDock`.
 
 import { Button } from "@earendil-works/elanor-react";
-import { CloseSmallIcon, useMessages } from "@earendil-works/pi-roam/v1/web";
+import { CloseIcon, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { type KeyboardEvent, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import styles from "./annotations.module.css";
 import { useAnnotationHost } from "./annotations-context.tsx";
@@ -61,38 +61,67 @@ export function AnnotationTray() {
 		}
 	};
 
+	const showSend = host.bridge.composerEmpty;
+
 	return (
 		<div className={styles.tray} data-saarius-tray="">
-			<div className={styles.trayTop}>
-				{items.map((item, index) => {
-					const hasReply = item.note.trim() !== "";
-					return (
-						<div className={styles.chip} data-saarius-chip={index + 1} key={item.id}>
-							<button className={styles.chipBody} onClick={() => onChipClick(item)} type="button">
-								<span className={styles.chipTitleRow}>
-									<span className={styles.chipNumber}>{index + 1}</span>
-									<span className={styles.chipPrimary}>
-										{hasReply ? excerptOf(item.note, 48) : `“${excerptOf(item.quote, 48)}”`}
+			<div className={styles.trayRow}>
+				<div className={styles.trayTop}>
+					{items.map((item, index) => {
+						const hasReply = item.note.trim() !== "";
+						return (
+							<div className={styles.chip} data-saarius-chip={index + 1} key={item.id}>
+								<button className={styles.chipBody} onClick={() => onChipClick(item)} type="button">
+									<span className={styles.chipTitleRow}>
+										<span className={styles.chipNumber}>{index + 1}</span>
+										<span className={styles.chipPrimary}>
+											{hasReply ? excerptOf(item.note, 48) : `“${excerptOf(item.quote, 48)}”`}
+										</span>
+										{hasReply ? <span className={styles.chipReplyTag}>{t("withReply")}</span> : null}
 									</span>
-									{hasReply ? <span className={styles.chipReplyTag}>{t("withReply")}</span> : null}
-								</span>
-								{hasReply ? <span className={styles.chipQuote}>“{excerptOf(item.quote, 64)}”</span> : null}
-							</button>
-							<button
-								aria-label={t("removeAnnotation")}
-								className={styles.chipRemove}
-								data-saarius-chip-remove={index + 1}
-								onClick={() => {
-									if (editingId === item.id) host.setEditingId(undefined);
-									host.store.remove(item.id);
-								}}
-								type="button"
-							>
-								<CloseSmallIcon />
-							</button>
-						</div>
-					);
-				})}
+									{hasReply ? <span className={styles.chipQuote}>“{excerptOf(item.quote, 64)}”</span> : null}
+								</button>
+								<button
+									aria-label={t("removeAnnotation")}
+									className={styles.chipRemove}
+									data-saarius-chip-remove={index + 1}
+									onClick={() => {
+										if (editingId === item.id) host.setEditingId(undefined);
+										host.store.remove(item.id);
+									}}
+									type="button"
+								>
+									<CloseIcon />
+								</button>
+							</div>
+						);
+					})}
+				</div>
+
+				<div className={styles.trayControls}>
+					<button
+						className={styles.trayClear}
+						onClick={() => {
+							host.setEditingId(undefined);
+							host.store.takeAll();
+						}}
+						type="button"
+					>
+						{t("clearAll")}
+					</button>
+					{showSend ? (
+						<Button
+							data-saarius-tray-send=""
+							density="compact"
+							onClick={() => {
+								host.flushToComposerAndSubmit({ submitIfEmpty: true });
+							}}
+							type="button"
+						>
+							{t("sendAnnotations")}
+						</Button>
+					) : null}
+				</div>
 			</div>
 
 			{editingItem === undefined ? null : (
@@ -123,30 +152,6 @@ export function AnnotationTray() {
 					</div>
 				</div>
 			)}
-
-			<div className={styles.trayActions}>
-				<Button
-					density="compact"
-					hierarchy="tertiary"
-					onClick={() => {
-						host.setEditingId(undefined);
-						host.store.takeAll();
-					}}
-					type="button"
-				>
-					{t("clearAll")}
-				</Button>
-				<Button
-					data-saarius-tray-send=""
-					density="compact"
-					onClick={() => {
-						host.flushToComposerAndSubmit({ submitIfEmpty: true });
-					}}
-					type="button"
-				>
-					{t("sendAnnotations")}
-				</Button>
-			</div>
 		</div>
 	);
 }

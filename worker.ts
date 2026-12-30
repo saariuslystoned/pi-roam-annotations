@@ -98,11 +98,15 @@ export default defineFacet((host, self) => {
 					const createdAt = epochNow();
 
 					const created = await open.durable.commit(async (tx) => {
+						// Durable requires all table/doc reads before the first write in a transaction.
 						const parentRecord = await tx.conversation(parentId);
 						if (parentRecord === undefined) {
 							throw invalid("args", `annotations: conversation ${args.parent} does not exist`);
 						}
 						const at = await latestEntryId(tx, parentId);
+						const rootExists = (await tx.conversation(ROOT_ID)) !== undefined;
+						const current = rootExists ? await tx.doc(SideChatsDoc, ROOT_ID) : undefined;
+
 						const anchor = await tx.createTask(SideChatAnchor, null, {
 							ownership: { kind: "conversation" },
 							conversationId: parentId,
@@ -119,8 +123,7 @@ export default defineFacet((host, self) => {
 							quote,
 							createdAt,
 						};
-						if ((await tx.conversation(ROOT_ID)) !== undefined) {
-							const current = await tx.doc(SideChatsDoc, ROOT_ID);
+						if (current !== undefined) {
 							current.items = [
 								info,
 								...current.items.filter((row) => row.conversation !== info.conversation),

@@ -67,6 +67,7 @@ function AnnotatedAttachDrop({ to, children }: AttachDropProps) {
 		session: undefined,
 		conversation: undefined,
 		actions: null,
+		composerEmpty: true,
 	});
 	const [editingId, setEditingId] = useState<string>();
 	const flushingRef = useRef(false);
@@ -74,12 +75,21 @@ function AnnotatedAttachDrop({ to, children }: AttachDropProps) {
 	useEffect(() => () => store.dispose(), [store]);
 
 	const registerComposer = useCallback(
-		(where: MentionWhere, actions: ComposerActions<never>) => {
+		(where: MentionWhere, actions: ComposerActions<never>, composerEmpty: boolean) => {
 			store.bind(where.session, where.conversation);
-			setBridge({ session: where.session, conversation: where.conversation, actions });
+			setBridge((prev) =>
+				prev.session === where.session &&
+				prev.conversation === where.conversation &&
+				prev.actions === actions &&
+				prev.composerEmpty === composerEmpty
+					? prev
+					: { session: where.session, conversation: where.conversation, actions, composerEmpty },
+			);
 			return () => {
 				setBridge((prev) =>
-					prev.actions === actions ? { session: undefined, conversation: undefined, actions: null } : prev,
+					prev.actions === actions
+						? { session: undefined, conversation: undefined, actions: null, composerEmpty: true }
+						: prev,
 				);
 			};
 		},
@@ -250,15 +260,16 @@ function AnnotatedTranscriptDock({ children }: TranscriptDockProps) {
 	);
 }
 
-/** Zero-DOM bridge registered inside `ComposerParts` (`footer` slot) to bind `where` and Elanor `ComposerActions`. */
+/** Zero-DOM bridge registered inside `ComposerParts` (`footer` slot) to bind `where`, `empty`, and Elanor `ComposerActions`. */
 function ComposerBridge({ where }: ComposerButtonProps) {
 	const host = useAnnotationHost();
 	const actions = ElanorComposer.useActions<never>();
+	const { empty } = ElanorComposer.useStatus();
 	const register = host?.registerComposer;
 	useEffect(() => {
 		if (register === undefined) return;
-		return register(where, actions);
-	}, [register, where, actions]);
+		return register(where, actions, empty);
+	}, [register, where, actions, empty]);
 	return null;
 }
 

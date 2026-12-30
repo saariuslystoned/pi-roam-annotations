@@ -307,28 +307,71 @@
 	flex-direction: column;
 	gap: 8px;
 	margin-inline: calc(-1 * var(--transcript-composer-hang-inset, 0px));
-	padding: 8px 10px;
-	border: 1px solid var(--semantic-color-border-secondary, rgba(255, 255, 255, 0.12));
-	border-radius: var(--semantic-dimension-radius-large, 14px);
-	background: var(--semantic-color-background-surface-raised, var(--semantic-color-background-surface, #1f1f23));
+	margin-block-end: -4px;
+	padding: calc(
+		var(--semantic-dimension-space-padding-small, 8px) -
+		var(--semantic-dimension-border-width-small, 1px)
+	);
+	border: var(--semantic-dimension-border-width-small, 1px) solid
+		var(--semantic-color-border-edge, rgba(255, 255, 255, 0.14));
+	border-radius: var(--semantic-dimension-radius-small, 8px);
+	background: var(--semantic-color-background-fill-secondary, rgba(255, 255, 255, 0.04));
+}
+
+.trayRow {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 8px;
 }
 
 .trayTop {
 	display: flex;
+	flex: 1;
 	flex-wrap: wrap;
 	align-items: stretch;
 	gap: 6px;
+	min-inline-size: 0;
+}
+
+.trayControls {
+	display: inline-flex;
+	align-items: center;
+	flex-shrink: 0;
+	gap: 4px;
+	align-self: center;
+}
+
+.trayClear {
+	display: inline-flex;
+	align-items: center;
+	padding: 4px 8px;
+	border: none;
+	border-radius: var(--semantic-dimension-radius-small, 6px);
+	background: transparent;
+	color: var(--semantic-color-text-secondary, #a1a1aa);
+	font: var(--semantic-typography-ui-secondary, 500 12px / 1.2 system-ui, sans-serif);
+	cursor: pointer;
+	transition:
+		background-color 100ms ease,
+		color 100ms ease;
+}
+
+.trayClear:hover {
+	background: var(--semantic-color-background-fill-secondary-neutral, rgba(255, 255, 255, 0.08));
+	color: var(--semantic-color-text-primary, inherit);
 }
 
 .chip {
 	display: inline-flex;
-	align-items: center;
-	gap: 8px;
+	align-items: flex-start;
+	gap: 6px;
 	max-inline-size: min(320px, 100%);
-	padding: 6px 8px 6px 8px;
-	border: 1px solid var(--semantic-color-border-secondary, rgba(255, 255, 255, 0.12));
-	border-radius: 10px;
-	background: var(--semantic-color-background-fill-secondary-neutral, rgba(255, 255, 255, 0.05));
+	padding: 5px 5px 6px 8px;
+	border: var(--semantic-dimension-border-width-small, 1px) solid
+		var(--semantic-color-border-edge, rgba(255, 255, 255, 0.14));
+	border-radius: var(--semantic-dimension-radius-small, 6px);
+	background: var(--semantic-color-background-surface, rgba(0, 0, 0, 0.18));
 	color: var(--semantic-color-text-primary, inherit);
 	text-align: start;
 }
@@ -338,8 +381,8 @@
 	flex-direction: column;
 	gap: 2px;
 	min-inline-size: 0;
+	padding: 1px 0;
 	border: none;
-	padding: 0;
 	background: transparent;
 	color: inherit;
 	text-align: start;
@@ -398,24 +441,31 @@
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
+	align-self: flex-start;
 	flex-shrink: 0;
-	inline-size: 22px;
-	block-size: 22px;
+	inline-size: 24px;
+	block-size: 24px;
+	margin: -2px -2px 0 0;
 	border: none;
-	border-radius: 6px;
+	border-radius: var(--semantic-dimension-radius-small, 5px);
 	background: transparent;
-	color: var(--semantic-color-text-tertiary, #71717a);
+	color: var(--semantic-color-text-secondary, #a1a1aa);
 	cursor: pointer;
+	transition:
+		background-color 100ms ease,
+		color 100ms ease;
 }
 
-.chipRemove:hover {
-	background: var(--semantic-color-background-fill-secondary-neutral, rgba(255, 255, 255, 0.1));
+.chipRemove:hover,
+.chipRemove:focus-visible {
+	background: var(--semantic-color-background-fill-secondary-neutral, rgba(255, 255, 255, 0.12));
 	color: var(--semantic-color-text-primary, inherit);
+	outline: none;
 }
 
 .chipRemove svg {
-	inline-size: 14px;
-	block-size: 14px;
+	inline-size: 15px;
+	block-size: 15px;
 }
 
 .trayActions {
