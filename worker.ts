@@ -7,7 +7,6 @@ import { ROOT_MAIN } from "@earendil-works/pi-roam/v1/sessions";
 import {
 	admitBySessionAccess,
 	type ConversationId,
-	chord,
 	defineDoc,
 	defineExtension,
 	defineTask,
@@ -146,10 +145,7 @@ export default defineFacet((host, self) => {
 						known?.known === true ? (known.conversations.get(args.parent)?.model ?? known.model) : null;
 					const configure = open.objects === undefined ? undefined : withTicks(open.objects.agent, "configure");
 					if (inheritedModel !== null && configure !== undefined) {
-						await chord(
-							(c) => configure.setModel({ conversation: created.conversation, model: inheritedModel }, c),
-							ctx,
-						);
+						await configure.setModel({ conversation: created.conversation, model: inheritedModel }, ctx);
 					}
 
 					const question = args.question?.trim() ?? "";
