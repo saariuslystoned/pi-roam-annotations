@@ -2,7 +2,7 @@
 // serves `SideChats` on each session's worker (admitted by the session's agent thing via `admitBySessionAccess`).
 
 import { type Context, defineFacet, epochNow, invalid, until, uuidv7 } from "@earendil-works/pi-roam/v1";
-import { conversationId, conversationKey, inputAuthor } from "@earendil-works/pi-roam/v1/harness";
+import { conversationId, conversationKey } from "@earendil-works/pi-roam/v1/harness";
 import { ROOT_MAIN } from "@earendil-works/pi-roam/v1/sessions";
 import {
 	admitBySessionAccess,
@@ -135,11 +135,14 @@ export default defineFacet((host, self) => {
 					const question = args.question?.trim() ?? "";
 					if (question !== "") {
 						const caller = ctx.principal;
-						const author = (caller?.kind === "person" ? inputAuthor(caller) : undefined) ?? {
-							kind: "plugin" as const,
-							plugin: annotationsPlugin.name,
-							name: "Side chat",
-						};
+						const author =
+							caller?.kind === "person"
+								? { kind: "person" as const, person: caller.person, name: caller.name }
+								: {
+										kind: "plugin" as const,
+										plugin: annotationsPlugin.name,
+										name: "Side chat",
+									};
 						await open.submit(
 							created.conversation,
 							{
