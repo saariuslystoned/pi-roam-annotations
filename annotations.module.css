@@ -500,6 +500,58 @@
 	border-color: var(--semantic-color-border-information, #3b82f6);
 }
 
+/* Hide Pi Roam's duplicate to-end button visually while keeping it clickable in the DOM so our JumpToBottomButton
+ * can trigger PlainList's native `goToEnd()` auto-follow without showing two arrows. */
+.zone [data-transcript-to-end] {
+	opacity: 0;
+	pointer-events: none;
+}
+
+/* --- Floating Jump-to-bottom circular button centered above the dock / tray --- */
+
+.jumpRow {
+	position: absolute;
+	inset-block-start: -46px;
+	inset-inline: 0;
+	z-index: 25;
+	display: flex;
+	justify-content: center;
+	pointer-events: none;
+}
+
+.jumpButton {
+	pointer-events: auto;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	inline-size: 34px;
+	block-size: 34px;
+	border: 1px solid var(--semantic-color-border-primary, rgba(255, 255, 255, 0.16));
+	border-radius: 999px;
+	background: var(--semantic-color-background-surface-raised, var(--semantic-color-background-surface, #202024));
+	color: var(--semantic-color-text-primary, #f4f4f5);
+	box-shadow:
+		0 6px 18px rgba(0, 0, 0, 0.32),
+		0 1px 4px rgba(0, 0, 0, 0.2);
+	cursor: pointer;
+	transition:
+		transform 120ms ease,
+		background-color 120ms ease;
+	animation: popIn 120ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.jumpButton:hover,
+.jumpButton:focus-visible {
+	background: var(--semantic-color-background-fill-secondary-hover, rgba(255, 255, 255, 0.12));
+	transform: translateY(1px);
+	outline: none;
+}
+
+.jumpButton svg {
+	inline-size: 18px;
+	block-size: 18px;
+}
+
 /* --- Side Chat Pane --- */
 
 .sidePane {
@@ -509,6 +561,8 @@
 	block-size: 100%;
 	min-block-size: 0;
 	min-inline-size: 0;
+	contain: size;
+	overflow: hidden;
 }
 
 .sideBanner {

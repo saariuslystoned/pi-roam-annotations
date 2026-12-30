@@ -23,6 +23,7 @@ import {
 } from "@earendil-works/pi-roam/v1/web/transcript";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import styles from "./annotations.module.css";
+import { InSideChatContext } from "./annotations-context.tsx";
 import { SideChats } from "./contract.ts";
 import { excerptOf } from "./format.ts";
 import { messages } from "./messages.ts";
@@ -133,12 +134,33 @@ export function SideChatPaneView({ session, route }: SidePartProps<ConversationK
 	const where = useMemo<MentionWhere>(() => ({ workspace: session, session, conversation }), [session, conversation]);
 	const draft = `saarius.annotations.side:${session}:${conversation}`;
 
+	const paneRef = useRef<HTMLDivElement>(null);
+
+	const scrollPaneToBottom = useCallback(() => {
+		const root = paneRef.current;
+		if (root === null) return;
+		const toEndBtn = root.querySelector<HTMLButtonElement>("[data-transcript-to-end][data-shown] button");
+		if (toEndBtn !== null) {
+			toEndBtn.click();
+			return;
+		}
+		const scroller = root.querySelector<HTMLElement>("[data-transcript-scroller]");
+		if (scroller === null) return;
+		const reversed = scroller.hasAttribute("data-reversed");
+		scroller.scrollTo({ top: reversed ? 0 : scroller.scrollHeight, behavior: "instant" });
+	}, []);
+
 	const send = useCallback(
 		async (parts: readonly SendPart[], { whenBusy, to }: SendHow, ctx: Context) => {
 			if (sender === undefined) throw new Error(t("sideChatUnavailable"));
-			return sender.submit({ parts: [...parts], whenBusy, to, requestId: uuidv7() }, ctx);
+			const res = await sender.submit({ parts: [...parts], whenBusy, to, requestId: uuidv7() }, ctx);
+			window.requestAnimationFrame(() => {
+				scrollPaneToBottom();
+				window.requestAnimationFrame(scrollPaneToBottom);
+			});
+			return res;
 		},
-		[sender, t],
+		[sender, t, scrollPaneToBottom],
 	);
 
 	const footer = useMemo(
@@ -169,41 +191,43 @@ export function SideChatPaneView({ session, route }: SidePartProps<ConversationK
 	}, [info]);
 
 	return (
-		<AttachDrop to={composer}>
-			<div className={styles.sidePane} data-saarius-side-chat={conversation}>
-				{info === undefined ? null : (
-					<div className={styles.sideBanner} data-saarius-side-chat-banner="">
-						<div className={styles.sideBannerBody}>
-							<span className={styles.sideBannerLabel}>{t("sideChatContext")}</span>
-							<span className={styles.sideBannerQuote}>{excerptOf(info.quote, 220)}</span>
+		<InSideChatContext value={true}>
+			<AttachDrop to={composer}>
+				<div className={styles.sidePane} data-saarius-side-chat={conversation} ref={paneRef}>
+					{info === undefined ? null : (
+						<div className={styles.sideBanner} data-saarius-side-chat-banner="">
+							<div className={styles.sideBannerBody}>
+								<span className={styles.sideBannerLabel}>{t("sideChatContext")}</span>
+								<span className={styles.sideBannerQuote}>{excerptOf(info.quote, 220)}</span>
+							</div>
+							<Button density="compact" hierarchy="tertiary" onClick={copyQuote} type="button">
+								{t(copied ? "copied" : "quoteToMain")}
+							</Button>
 						</div>
-						<Button density="compact" hierarchy="tertiary" onClick={copyQuote} type="button">
-							{t(copied ? "copied" : "quoteToMain")}
-						</Button>
-					</div>
-				)}
-				<Transcript
-					conversation={conversation}
-					onQuote={writes ? quote : undefined}
-					revealPlacement="side"
-					session={session}
-				/>
-				{writes ? (
-					<TranscriptDock>
-						<Composer
-							check={check}
-							draft={draft}
-							footer={footer}
-							key={conversation}
-							placeholder={t("sideChatPlaceholder")}
-							ref={composer}
-							send={send}
-							stop={busy ? stopFn : undefined}
-							where={where}
-						/>
-					</TranscriptDock>
-				) : null}
-			</div>
-		</AttachDrop>
+					)}
+					<Transcript
+						conversation={conversation}
+						onQuote={writes ? quote : undefined}
+						revealPlacement="side"
+						session={session}
+					/>
+					{writes ? (
+						<TranscriptDock>
+							<Composer
+								check={check}
+								draft={draft}
+								footer={footer}
+								key={conversation}
+								placeholder={t("sideChatPlaceholder")}
+								ref={composer}
+								send={send}
+								stop={busy ? stopFn : undefined}
+								where={where}
+							/>
+						</TranscriptDock>
+					) : null}
+				</div>
+			</AttachDrop>
+		</InSideChatContext>
 	);
 }

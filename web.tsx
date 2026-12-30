@@ -1,15 +1,17 @@
 // Web facet for Annotations & Side Chat:
 // - Wraps every conversation (`AttachDrop`) with selection-based inline annotation + side-chat popovers and
 //   seamless pre-submit annotation flushing while keeping Pi Roam's native file & mention drag-and-drop intact.
-// - Enhances `TranscriptDock` to render the queued annotation chips tray right above the composer.
-// - Registers a zero-DOM `ComposerParts` footer bridge so each conversation knows its session/conversation ids and
-//   Elanor `ComposerActions`.
+// - Enhances `TranscriptDock` to render a crisp floating Jump-to-bottom button and the queued annotation chips tray
+//   right above the composer.
+// - Registers a zero-DOM `ComposerParts` footer bridge so each conversation knows its session/conversation ids,
+//   empty state, and Elanor `ComposerActions`.
 // - Registers `SideChatPane` in `SessionParts` for forked, context-preserving side conversations.
 
 import { type ComposerActions, Composer as ElanorComposer } from "@earendil-works/elanor-react";
 import { defineFacet, type JsonValue, Translations } from "@earendil-works/pi-roam/v1";
 import type { MentionPart, MentionWhere } from "@earendil-works/pi-roam/v1/mentions";
 import {
+	ArrowDownwardIcon,
 	Components,
 	componentOf,
 	ForumIcon,
@@ -57,6 +59,17 @@ import { SideChatPane, SideChatPaneView, SideChatTabName, sideChatRoute } from "
 
 type Taken = "files" | "mentions";
 
+/** Minimum distance from the bottom (in px) before showing the floating Jump-to-bottom button. */
+const JUMP_THRESHOLD_PX = 100;
+
+/** Distance in pixels from the bottom edge of a transcript scroller (handles normal and `data-reversed` scrollers). */
+function distanceFromBottom(scroller: HTMLElement): number {
+	if (scroller.hasAttribute("data-reversed")) {
+		return Math.abs(scroller.scrollTop);
+	}
+	return Math.max(0, scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight);
+}
+
 /** Enhanced `AttachDrop`: preserves native file/mention drop and hosts inline annotations & side-chat selection UI. */
 function AnnotatedAttachDrop({ to, children }: AttachDropProps) {
 	const { t } = useMessages(messages);
@@ -73,6 +86,23 @@ function AnnotatedAttachDrop({ to, children }: AttachDropProps) {
 	const flushingRef = useRef(false);
 
 	useEffect(() => () => store.dispose(), [store]);
+
+	const scrollToBottom = useCallback(
+		(behavior: ScrollBehavior = "smooth") => {
+			if (zoneEl === null) return;
+			// Prefer Pi Roam's native to-end button when active so PlainList re-engages `owner = END` auto-follow.
+			const toEndBtn = zoneEl.querySelector<HTMLButtonElement>("[data-transcript-to-end][data-shown] button");
+			if (toEndBtn !== null) {
+				toEndBtn.click();
+				return;
+			}
+			const scroller = zoneEl.querySelector<HTMLElement>("[data-transcript-scroller]");
+			if (scroller === null) return;
+			const reversed = scroller.hasAttribute("data-reversed");
+			scroller.scrollTo({ top: reversed ? 0 : scroller.scrollHeight, behavior });
+		},
+		[zoneEl],
+	);
 
 	const registerComposer = useCallback(
 		(where: MentionWhere, actions: ComposerActions<never>, composerEmpty: boolean) => {
@@ -106,7 +136,6 @@ function AnnotatedAttachDrop({ to, children }: AttachDropProps) {
 			if (formatted === "") return false;
 
 			flushingRef.current = true;
-			const taken = store.takeAll();
 			setEditingId(undefined);
 
 			try {
@@ -114,14 +143,16 @@ function AnnotatedAttachDrop({ to, children }: AttachDropProps) {
 					const existing = actions.getValue();
 					const hasExisting = existing.length > 0;
 					if (!hasExisting && options?.submitIfEmpty !== true) {
-						store.restore(taken);
 						flushingRef.current = false;
 						return false;
 					}
 					actions.insert(hasExisting ? `${formatted}\n\n` : formatted, { at: { start: 0, end: 0 } });
+					// Submit and clear the tray in the same frame to avoid multi-frame dock resize jitter, then re-pin to bottom.
 					window.requestAnimationFrame(() => {
 						try {
 							actions.submit();
+							store.takeAll();
+							window.requestAnimationFrame(() => scrollToBottom("instant"));
 						} finally {
 							flushingRef.current = false;
 						}
@@ -131,20 +162,19 @@ function AnnotatedAttachDrop({ to, children }: AttachDropProps) {
 				// Fallback when ComposerBridge isn't mounted (e.g. standalone composer without footer slot):
 				const composer = to.current;
 				if (composer === null) {
-					store.restore(taken);
 					flushingRef.current = false;
 					return false;
 				}
+				store.takeAll();
 				composer.insert(formatted);
 				flushingRef.current = false;
 				return true;
 			} catch {
-				store.restore(taken);
 				flushingRef.current = false;
 				return false;
 			}
 		},
-		[store, bridge.actions, to],
+		[store, bridge.actions, to, scrollToBottom],
 	);
 
 	// Intercept Enter in the composer prompt when annotations are queued so they prepend cleanly before submit.
@@ -186,13 +216,15 @@ function AnnotatedAttachDrop({ to, children }: AttachDropProps) {
 		() => ({
 			store,
 			composer: to,
+			zoneEl,
 			registerComposer,
 			flushToComposerAndSubmit,
+			scrollToBottom,
 			bridge,
 			editingId,
 			setEditingId,
 		}),
-		[store, to, registerComposer, flushToComposerAndSubmit, bridge, editingId],
+		[store, to, zoneEl, registerComposer, flushToComposerAndSubmit, scrollToBottom, bridge, editingId],
 	);
 
 	return (
@@ -248,11 +280,87 @@ function AnnotatedAttachDrop({ to, children }: AttachDropProps) {
 	);
 }
 
-/** Enhanced `TranscriptDock`: renders the queued annotation chips tray right above the composer. */
+/** Floating circular down-arrow button centered above the dock whenever the transcript is scrolled away from the bottom. */
+function JumpToBottomButton() {
+	const host = useAnnotationHost();
+	const { t } = useMessages(messages);
+	const [away, setAway] = useState(false);
+	const zoneEl = host?.zoneEl ?? null;
+
+	useEffect(() => {
+		if (zoneEl === null) {
+			setAway(false);
+			return;
+		}
+		let currentScroller: HTMLElement | null = null;
+		let frame = 0;
+
+		const update = () => {
+			if (currentScroller === null || !currentScroller.isConnected) {
+				currentScroller = zoneEl.querySelector<HTMLElement>("[data-transcript-scroller]");
+			}
+			if (currentScroller === null) {
+				setAway(false);
+				return;
+			}
+			const nextAway = distanceFromBottom(currentScroller) > JUMP_THRESHOLD_PX;
+			setAway((prev) => (prev === nextAway ? prev : nextAway));
+		};
+
+		const schedule = () => {
+			if (frame !== 0) return;
+			frame = window.requestAnimationFrame(() => {
+				frame = 0;
+				update();
+			});
+		};
+
+		const onScroll = (event: Event) => {
+			const target = event.target as HTMLElement | null;
+			if (target?.hasAttribute("data-transcript-scroller")) {
+				currentScroller = target;
+				schedule();
+			}
+		};
+
+		const observer = new MutationObserver(schedule);
+		observer.observe(zoneEl, { childList: true, subtree: true });
+		zoneEl.addEventListener("scroll", onScroll, true);
+		window.addEventListener("resize", schedule);
+		update();
+
+		return () => {
+			observer.disconnect();
+			zoneEl.removeEventListener("scroll", onScroll, true);
+			window.removeEventListener("resize", schedule);
+			if (frame !== 0) window.cancelAnimationFrame(frame);
+		};
+	}, [zoneEl]);
+
+	if (host === null || !away) return null;
+
+	return (
+		<div className={styles.jumpRow}>
+			<button
+				aria-label={t("scrollToBottom")}
+				className={styles.jumpButton}
+				data-saarius-jump-bottom=""
+				onClick={() => host.scrollToBottom("smooth")}
+				onMouseDown={(event) => event.preventDefault()}
+				type="button"
+			>
+				<ArrowDownwardIcon />
+			</button>
+		</div>
+	);
+}
+
+/** Enhanced `TranscriptDock`: renders the floating Jump-to-bottom button and queued annotation chips tray above the composer. */
 function AnnotatedTranscriptDock({ children }: TranscriptDockProps) {
 	return (
 		<TranscriptColumn>
 			<div className={styles.dock} data-main-foot="">
+				<JumpToBottomButton />
 				<AnnotationTray />
 				{children}
 			</div>

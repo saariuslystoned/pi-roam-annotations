@@ -6,6 +6,7 @@ import { componentPage } from "@earendil-works/pi-roam/v1/testing/component";
 import { AttachDrop, type ComposerHandle, TranscriptDock } from "@earendil-works/pi-roam/v1/web/transcript";
 import { fireEvent, waitFor } from "@testing-library/dom";
 import { createRef } from "react";
+import { InSideChatContext } from "../annotations-context.tsx";
 
 function selectText(element: HTMLElement, start: number, end: number): void {
 	const textNode = element.firstChild;
@@ -108,5 +109,56 @@ it("queues inline annotations from highlighted transcript text, edits, removes, 
 		assert.equal(inserted.length, 1);
 		assert.match(inserted[0]!, /> We also caught and fixed/);
 		assert.match(inserted[0]!, /annotations in chat from highlighting/);
+	});
+});
+
+it("hides Ask in side chat inside a side chat and shows the jump-to-bottom button when scrolled up", async () => {
+	const page = await componentPage({ as: "participant" });
+	const composerRef = createRef<ComposerHandle>();
+	composerRef.current = { quote: () => {}, insert: () => {}, fill: () => {} };
+
+	page.render(
+		<InSideChatContext value={true}>
+			<div style={{ height: "320px", display: "flex", flexDirection: "column" }}>
+				<AttachDrop to={composerRef}>
+					<div
+						data-testid="scroller"
+						data-transcript-scroller=""
+						style={{ flex: 1, minHeight: 0, overflowY: "auto", userSelect: "text" }}
+					>
+						<div style={{ height: "1200px", padding: "40px" }}>
+							<p data-testid="side-text">Side chat text that should allow Add to chat only.</p>
+						</div>
+					</div>
+					<TranscriptDock>
+						<div data-composer="">
+							<div data-message="" />
+						</div>
+					</TranscriptDock>
+				</AttachDrop>
+			</div>
+		</InSideChatContext>,
+	);
+
+	// 1. Inside Side Chat, highlighting offers "Add to chat" but prohibits nested "Ask in side chat".
+	const sideText = await page.screen.findByTestId("side-text");
+	selectText(sideText, 0, 20);
+	await page.screen.findByRole("button", { name: "Add to chat" }, { timeout: 5000 });
+	assert.equal(
+		page.screen.queryByRole("button", { name: "Ask in side chat" }),
+		null,
+		"nested Ask in side chat must be hidden inside a side chat",
+	);
+
+	// 2. Scroller starts at top (far from bottom), so the circular Jump-to-bottom button appears.
+	const jumpBtn = await page.screen.findByRole("button", { name: "Scroll to bottom" }, { timeout: 5000 });
+	await page.user.click(jumpBtn);
+
+	// 3. Clicking it scrolls to the bottom and hides the button.
+	const scroller = await page.screen.findByTestId("scroller");
+	await waitFor(() => {
+		const remaining = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight;
+		assert.ok(remaining <= 20, `expected scroller near bottom, got ${remaining}px remaining`);
+		assert.equal(document.querySelector("[data-saarius-jump-bottom]"), null, "jump button should hide at bottom");
 	});
 });

@@ -20,7 +20,7 @@ import {
 	useSyncExternalStore,
 } from "react";
 import styles from "./annotations.module.css";
-import { useAnnotationHost } from "./annotations-context.tsx";
+import { useAnnotationHost, useInSideChat } from "./annotations-context.tsx";
 import type { HighlightBadge } from "./annotations-store.ts";
 import { NOTE_MAX, QUOTE_MAX, SideChats } from "./contract.ts";
 import { clampPopoverPosition, excerptOf, normalizeQuote, type RectLike } from "./format.ts";
@@ -114,16 +114,17 @@ function readSelectionIn(container: HTMLElement): SelectionSnap | undefined {
  */
 export function SelectionOverlay({ container }: { readonly container: HTMLDivElement | null }) {
 	const host = useAnnotationHost();
+	const inSideChat = useInSideChat();
 	const side = useSessionSide();
 	const { t } = useMessages(messages);
 
 	const session = host?.bridge.session;
 	const conversation = host?.bridge.conversation;
-	const sideChats = useHeld(SideChats, session === undefined ? undefined : { session }, NO_READ);
+	const sideChats = useHeld(SideChats, session === undefined || inSideChat ? undefined : { session }, NO_READ);
 	const forker = sideChats.kind === "ready" ? sideChats.held.can.send : undefined;
 	const { run: runFork, pending: forking } = useAction(forker);
 	const canSideChat =
-		side !== undefined && session !== undefined && conversation !== undefined && forker !== undefined;
+		!inSideChat && side !== undefined && session !== undefined && conversation !== undefined && forker !== undefined;
 
 	const [snap, setSnap] = useState<SelectionSnap>();
 	const [mode, setMode] = useState<Mode>("pill");

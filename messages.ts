@@ -26,6 +26,7 @@ export const messages = annotationsPlugin.messages({
 		copied: "Copied",
 		startingSideChat: "Starting side chat…",
 		sideChatUnavailable: "Side chat requires Send permission in this session.",
+		scrollToBottom: "Scroll to bottom",
 		dropFiles: "Drop files to attach",
 		dropMentions: "Drop to mention",
 		tickRead: "Read side chats",
