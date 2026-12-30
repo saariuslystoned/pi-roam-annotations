@@ -1,19 +1,25 @@
 // Worker facet for Annotations & Side Chat: registers a background anchor task for forked side-chat conversations and
 // serves `SideChats` on each session's worker (admitted by the session's agent thing via `admitBySessionAccess`).
 
-import { type Context, defineFacet, epochNow, invalid, until, uuidv7 } from "@earendil-works/pi-roam/v1";
+import { type Context, defineFacet, epochNow, invalid, until, uuidv7, withTicks } from "@earendil-works/pi-roam/v1";
 import { conversationId, conversationKey, inputAuthor } from "@earendil-works/pi-roam/v1/harness";
 import { ROOT_MAIN } from "@earendil-works/pi-roam/v1/sessions";
 import {
 	admitBySessionAccess,
 	type ConversationId,
+	chord,
 	defineDoc,
 	defineExtension,
 	defineTask,
 	type EntryId,
 	type Tx,
 } from "@earendil-works/pi-roam/v1/worker";
-import { HarnessPlugins, type OpenHarness, SessionHarness } from "@earendil-works/pi-roam/v1/worker/harness";
+import {
+	HarnessPlugins,
+	type OpenHarness,
+	SessionHarness,
+	SessionSettings,
+} from "@earendil-works/pi-roam/v1/worker/harness";
 import { type ForkSideChat, type SideChatInfo, SideChats } from "./contract.ts";
 import { formatSideChatPrompt } from "./format.ts";
 import { annotationsPlugin } from "./plugin.ts";
@@ -58,8 +64,9 @@ export default defineFacet((host, self) => {
 
 	host.serve(
 		SideChats,
-		(_params, principal, _admitted, objSelf) => {
+		(_params, _principal, _admitted, objSelf) => {
 			const harness = objSelf.registry(SessionHarness);
+			const settings = objSelf.registry(SessionSettings);
 			objSelf.retryOn(harness);
 
 			const doc = objSelf.follow(harness, async (open: OpenHarness, observer, ctx) => {
@@ -90,7 +97,7 @@ export default defineFacet((host, self) => {
 
 			return {
 				list: () => list,
-				fork: async (args: ForkSideChat, ctx: Context): Promise<SideChatInfo> => {
+				fork: async (args: ForkSideChat, ctx): Promise<SideChatInfo> => {
 					const quote = args.quote.trim();
 					if (quote === "") throw invalid("args", "annotations: quote must not be empty");
 					const open = await openHarness(ctx);
@@ -132,9 +139,23 @@ export default defineFacet((host, self) => {
 						return info;
 					}, ctx);
 
+					// Copy the parent conversation's model (or session default) onto the side chat so its composer shows
+					// the same model immediately instead of "No model is chosen".
+					const known = settings.value;
+					const inheritedModel =
+						known?.known === true ? (known.conversations.get(args.parent)?.model ?? known.model) : null;
+					const configure = open.objects === undefined ? undefined : withTicks(open.objects.agent, "configure");
+					if (inheritedModel !== null && configure !== undefined) {
+						await chord(
+							(c) => configure.setModel({ conversation: created.conversation, model: inheritedModel }, c),
+							ctx,
+						);
+					}
+
 					const question = args.question?.trim() ?? "";
 					if (question !== "") {
-						const author = (principal?.kind === "person" ? inputAuthor(principal) : undefined) ?? {
+						const caller = ctx.principal;
+						const author = (caller?.kind === "person" ? inputAuthor(caller) : undefined) ?? {
 							kind: "plugin" as const,
 							plugin: annotationsPlugin.name,
 							name: "Side chat",

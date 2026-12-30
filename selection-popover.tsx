@@ -50,15 +50,31 @@ function isIgnoredNode(node: Node | null): boolean {
 	);
 }
 
-/** Extracts clean text from a selection Range, collapsing inline flex-chip line breaks and hidden `@` markers. */
+/** Extracts clean text from a selection Range, collapsing inline flex-chip line breaks and hidden `@` copy spans. */
 function cleanSelectionText(sel: Selection, range: Range): string {
 	const raw = sel.toString() || range.toString();
 	const fragment = range.cloneContents();
 	const chips = fragment.querySelectorAll("[data-mention-copy]");
 	if (chips.length > 0) {
 		for (const chip of chips) {
-			// Replace chip nodes with their visible label text without hidden `@` prefixes.
-			const visible = (chip.textContent ?? "").replace(/^\s*@/, "").trim();
+			// Strip hidden copy/screen-reader spans (e.g. `@worker.ts` inside PathChip / GenericChip).
+			for (const hidden of chip.querySelectorAll(
+				'[aria-hidden="true"], [class*="at"], [class*="copy"], [class*="said"]',
+			)) {
+				hidden.remove();
+			}
+			let visible = (chip.textContent ?? "").replace(/\s+/g, " ").trim();
+			// Deduplicate any remaining `label@label` or `@label` pattern.
+			const atSplit = visible.indexOf("@");
+			if (atSplit > 0) {
+				const before = visible.slice(0, atSplit).trim();
+				const after = visible.slice(atSplit + 1).trim();
+				if (before !== "" && (after === before || after.endsWith(`/${before}`))) {
+					visible = before;
+				}
+			} else if (visible.startsWith("@")) {
+				visible = visible.slice(1).trim();
+			}
 			chip.replaceWith(fragment.ownerDocument.createTextNode(visible));
 		}
 		const fromFragment = normalizeQuote(fragment.textContent ?? "");
