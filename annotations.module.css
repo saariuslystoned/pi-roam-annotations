@@ -500,10 +500,12 @@
 	border-color: var(--semantic-color-border-information, #3b82f6);
 }
 
-/* Hide Pi Roam's duplicate to-end button visually while keeping it clickable in the DOM so our JumpToBottomButton
- * can trigger PlainList's native `goToEnd()` auto-follow without showing two arrows. */
-.zone [data-transcript-to-end] {
+/* Hide Pi Roam's duplicate square to-end button visually (higher specificity than `.toEnd[data-shown]`) while
+ * keeping it in the DOM so our circular JumpToBottomButton can still trigger PlainList's native `goToEnd()`. */
+.zone[data-attach-drop] [data-transcript-to-end],
+.zone[data-attach-drop] [data-transcript-to-end][data-shown] {
 	opacity: 0;
+	visibility: hidden;
 	pointer-events: none;
 }
 
