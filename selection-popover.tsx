@@ -270,6 +270,13 @@ export function SelectionOverlay({ container }: { readonly container: HTMLDivEle
 		host.store.add(snap.text, draft, snap.range);
 		container?.ownerDocument.getSelection()?.removeAllRanges();
 		dismiss();
+		// Return focus to the main composer on the next frame so the person can keep typing or hit Enter again to send.
+		const actions = host.bridge.actions;
+		if (actions !== null) {
+			window.requestAnimationFrame(() => {
+				actions.focus({ at: "end" });
+			});
+		}
 	}, [host, snap, draft, container, dismiss]);
 
 	const submitSideChat = useCallback(async () => {
