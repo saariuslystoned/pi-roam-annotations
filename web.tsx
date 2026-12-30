@@ -108,8 +108,7 @@ function AnnotatedAttachDrop({ to, children }: AttachDropProps) {
 						flushingRef.current = false;
 						return false;
 					}
-					actions.focus({ at: "start" });
-					actions.insert(hasExisting ? `${formatted}\n\n` : formatted, { startLine: false });
+					actions.insert(hasExisting ? `${formatted}\n\n` : formatted, { at: { start: 0, end: 0 } });
 					window.requestAnimationFrame(() => {
 						try {
 							actions.submit();

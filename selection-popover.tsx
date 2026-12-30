@@ -23,7 +23,7 @@ import styles from "./annotations.module.css";
 import { useAnnotationHost } from "./annotations-context.tsx";
 import type { HighlightBadge } from "./annotations-store.ts";
 import { NOTE_MAX, QUOTE_MAX, SideChats } from "./contract.ts";
-import { clampPopoverPosition, excerptOf, type RectLike } from "./format.ts";
+import { clampPopoverPosition, excerptOf, normalizeQuote, type RectLike } from "./format.ts";
 import { messages } from "./messages.ts";
 import { queueSideChatInitialQuote, SideChatPane } from "./side-chat-pane.tsx";
 
@@ -50,12 +50,29 @@ function isIgnoredNode(node: Node | null): boolean {
 	);
 }
 
+/** Extracts clean text from a selection Range, collapsing inline flex-chip line breaks and hidden `@` markers. */
+function cleanSelectionText(sel: Selection, range: Range): string {
+	const raw = sel.toString() || range.toString();
+	const fragment = range.cloneContents();
+	const chips = fragment.querySelectorAll("[data-mention-copy]");
+	if (chips.length > 0) {
+		for (const chip of chips) {
+			// Replace chip nodes with their visible label text without hidden `@` prefixes.
+			const visible = (chip.textContent ?? "").replace(/^\s*@/, "").trim();
+			chip.replaceWith(fragment.ownerDocument.createTextNode(visible));
+		}
+		const fromFragment = normalizeQuote(fragment.textContent ?? "");
+		if (fromFragment !== "") return fromFragment;
+	}
+	return normalizeQuote(raw);
+}
+
 /** Reads the current non-collapsed text selection inside `container`, or `undefined` if outside/ignored. */
 function readSelectionIn(container: HTMLElement): SelectionSnap | undefined {
 	const sel = container.ownerDocument.getSelection();
 	if (sel === null || sel.isCollapsed || sel.rangeCount === 0) return undefined;
 	const range = sel.getRangeAt(0);
-	const text = (sel.toString() || range.toString()).trim();
+	const text = cleanSelectionText(sel, range);
 	if (text === "") return undefined;
 	if (!container.contains(range.commonAncestorContainer)) return undefined;
 	if (isIgnoredNode(range.startContainer) || isIgnoredNode(range.endContainer)) return undefined;

@@ -25,6 +25,24 @@ export type PopoverPosition = {
 	readonly placement: "above" | "below";
 };
 
+/**
+ * Normalizes a highlighted excerpt so inline flex chips (which Chromium wraps with stray newlines) stay on one
+ * smooth line while real paragraph breaks (blank lines) are preserved.
+ */
+export function normalizeQuote(text: string): string {
+	return text
+		.replace(/\r\n?/g, "\n")
+		.split(/\n{2,}/)
+		.map((paragraph) =>
+			paragraph
+				.replace(/\s*\n\s*/g, " ")
+				.replace(/[ \t]{2,}/g, " ")
+				.trim(),
+		)
+		.filter((paragraph) => paragraph !== "")
+		.join("\n\n");
+}
+
 /** Collapses internal whitespace runs for single-line chip previews without breaking UTF-16 surrogate pairs. */
 export function excerptOf(text: string, max = 96): string {
 	const clean = text.replace(/\s+/g, " ").trim();
@@ -37,31 +55,23 @@ export function excerptOf(text: string, max = 96): string {
 
 /** Prefixes every line of `text` with Markdown blockquote `> `. */
 function blockquote(text: string): string {
-	return text
-		.trim()
-		.split(/\r?\n/)
+	return normalizeQuote(text)
+		.split("\n")
 		.map((line) => (line.trim() === "" ? ">" : `> ${line}`))
 		.join("\n");
 }
 
 /**
- * Formats queued inline annotations into clean Markdown blocks prepended to a chat message.
- * Preserves numbering when multiple annotations are queued so they match the numbered badges shown on the page.
+ * Formats queued inline annotations into clean Markdown quote blocks separated by blank lines so Pi Roam renders
+ * every quote inside its native recessed quote card with each inline note cleanly beneath it.
  */
 export function formatAnnotationsForSend(annotations: readonly QueuedAnnotation[]): string {
 	if (annotations.length === 0) return "";
-	if (annotations.length === 1) {
-		const only = annotations[0]!;
-		const quoted = blockquote(only.quote);
-		const note = only.note.trim();
-		return note === "" ? quoted : `${quoted}\n${note}`;
-	}
 	return annotations
-		.map((item, index) => {
-			const num = index + 1;
+		.map((item) => {
 			const quoted = blockquote(item.quote);
 			const note = item.note.trim();
-			return note === "" ? `[${num}]\n${quoted}` : `[${num}]\n${quoted}\n${note}`;
+			return note === "" ? quoted : `${quoted}\n\n${note}`;
 		})
 		.join("\n\n");
 }
