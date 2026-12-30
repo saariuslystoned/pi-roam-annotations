@@ -1,17 +1,21 @@
 // Side Chat pane (`SideChatPane`), registered in `SessionParts`: opens beside the main transcript showing a forked
 // conversation with full prior context, a banner with the highlighted excerpt, and Pi Roam's native Transcript and
-// SessionComposer.
+// Composer wired directly to `AgentConversation` (inheriting the parent conversation's model cleanly from Durable).
 
 import { Button } from "@earendil-works/elanor-react";
-import { checkValue } from "@earendil-works/pi-roam/v1";
+import { type Context, checkValue, uuidv7 } from "@earendil-works/pi-roam/v1";
 import { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
-import { AgentConversation } from "@earendil-works/pi-roam/v1/sessions";
+import { Mentions, type MentionWhere } from "@earendil-works/pi-roam/v1/mentions";
+import { AgentConversation, type SendPart } from "@earendil-works/pi-roam/v1/sessions";
 import { plugin, type RouteShape, useHeld, useMessages } from "@earendil-works/pi-roam/v1/web";
+import { useSessionModels } from "@earendil-works/pi-roam/v1/web/providers";
 import {
 	AttachDrop,
+	Composer,
+	type ComposerHandle,
+	type ComposerProps,
 	type Quote,
-	SessionComposer,
-	type SessionComposerHandle,
+	type SendHow,
 	type SidePartProps,
 	type SideTabNameProps,
 	Transcript,
@@ -39,6 +43,7 @@ export const sideChatRoute: RouteShape<ConversationKey> = {
 };
 
 const NO_READ = [] as const;
+const VIEW_READ = ["view"] as const;
 const LIST_READ = ["list"] as const;
 
 /** Pending quote text to pre-fill into a newly opened empty side chat (keyed by `${session}:${conversation}`). */
@@ -62,23 +67,84 @@ export function SideChatTabName({ session, value, onName }: SideTabNameProps<Con
 	return null;
 }
 
-/** Full side-chat pane view: highlight context banner + native Transcript + SessionComposer. */
+type DurableViewSlice = {
+	readonly docs?: {
+		readonly "pi.agent"?: {
+			readonly model?: { readonly provider?: string; readonly modelId?: string };
+			readonly thinkingLevel?: string;
+		};
+		readonly "pi.live"?: {
+			readonly run?: unknown;
+		};
+	};
+};
+
+/** Full side-chat pane view: highlight context banner + native Transcript + Composer wired to the forked conversation. */
 export function SideChatPaneView({ session, route }: SidePartProps<ConversationKey>) {
 	const { t } = useMessages(messages);
 	const conversation = route.value;
-	const feed = useHeld(AgentConversation, { session, conversation }, NO_READ);
+	const feed = useHeld(AgentConversation, { session, conversation }, VIEW_READ);
 	const sideChats = useHeld(SideChats, { session }, LIST_READ);
-	const writes = feed.kind === "ready" && feed.held.can.send !== undefined;
-	const composer = useRef<SessionComposerHandle>(null);
+	const offered = useSessionModels(session, "own");
+	const sender = feed.kind === "ready" ? feed.held.can.send : undefined;
+	const stopFn = feed.kind === "ready" ? feed.held.can.stop?.abort : undefined;
+	const writes = sender !== undefined;
+	const composer = useRef<ComposerHandle>(null);
 	const [copied, setCopied] = useState(false);
+
+	const mentions = useHeld(Mentions, writes ? { session, conversation } : undefined, NO_READ);
+	const checker = mentions.kind === "ready" ? mentions.held.can.send?.check : undefined;
+	const check = useMemo<ComposerProps["check"]>(
+		() => checker && ((asked, ctx) => checker({ mentions: [...asked] }, ctx)),
+		[checker],
+	);
 
 	const info = useMemo(() => {
 		if (sideChats.kind !== "ready") return undefined;
 		return sideChats.held.data.list.find((item) => item.conversation === conversation);
 	}, [sideChats, conversation]);
 
+	const viewSlice = feed.kind === "ready" ? (feed.held.data.view as DurableViewSlice | null) : null;
+	const busy = viewSlice?.docs?.["pi.live"]?.run !== undefined;
+
+	// Resolve a human-readable label for the inherited model from Durable's `pi.agent` doc + session model catalog.
+	const modelLabel = useMemo(() => {
+		const agent = viewSlice?.docs?.["pi.agent"];
+		const modelId = agent?.model?.modelId;
+		if (modelId === undefined) return undefined;
+		const providerId = agent?.model?.provider;
+		let display = modelId;
+		if (offered.kind === "ready") {
+			for (const group of offered.rows) {
+				if (providerId !== undefined && group.provider !== providerId) continue;
+				const match = group.models.find((m) => m.model === modelId);
+				if (match !== undefined) {
+					display = match.name;
+					break;
+				}
+			}
+		}
+		const thinking = agent?.thinkingLevel;
+		return thinking !== undefined && thinking !== "off" ? `${display} · ${thinking}` : display;
+	}, [viewSlice, offered]);
+
 	const quote = useCallback((quoted: Quote) => composer.current?.quote(quoted), []);
-	const pickModel = useCallback(() => composer.current?.pickModel(), []);
+
+	const where = useMemo<MentionWhere>(() => ({ workspace: session, session, conversation }), [session, conversation]);
+	const draft = `saarius.annotations.side:${session}:${conversation}`;
+
+	const send = useCallback(
+		async (parts: readonly SendPart[], { whenBusy, to }: SendHow, ctx: Context) => {
+			if (sender === undefined) throw new Error(t("sideChatUnavailable"));
+			return sender.submit({ parts: [...parts], whenBusy, to, requestId: uuidv7() }, ctx);
+		},
+		[sender, t],
+	);
+
+	const footer = useMemo(
+		() => (modelLabel === undefined ? undefined : <span className={styles.sideModelLabel}>{modelLabel}</span>),
+		[modelLabel],
+	);
 
 	// If opened with "Open side chat" (no immediate question), pre-quote the excerpt into the side composer once ready.
 	useEffect(() => {
@@ -118,14 +184,23 @@ export function SideChatPaneView({ session, route }: SidePartProps<ConversationK
 				)}
 				<Transcript
 					conversation={conversation}
-					onPickModel={writes ? pickModel : undefined}
 					onQuote={writes ? quote : undefined}
 					revealPlacement="side"
 					session={session}
 				/>
 				{writes ? (
 					<TranscriptDock>
-						<SessionComposer conversation={conversation} key={conversation} ref={composer} session={session} />
+						<Composer
+							check={check}
+							draft={draft}
+							footer={footer}
+							key={conversation}
+							placeholder={t("sideChatPlaceholder")}
+							ref={composer}
+							send={send}
+							stop={busy ? stopFn : undefined}
+							where={where}
+						/>
 					</TranscriptDock>
 				) : null}
 			</div>
